@@ -1,65 +1,105 @@
-import Image from "next/image";
+"use client";
+import { useEffect, useState } from "react";
 
-export default function Home() {
+export default function WafDashboard() {
+  const [logs, setLogs] = useState([]);
+
+  const loadData = async () => {
+    const res = await fetch("http://localhost:8080/api/logs");
+    setLogs(await res.json());
+  };
+
+  const banIP = async (ip: string, reason: string) => {
+    await fetch("http://localhost:8080/api/blacklist", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ ip, reason }),
+    });
+    alert(`Banned ${ip}`);
+    loadData();
+  };
+
+  useEffect(() => {
+    loadData();
+    const i = setInterval(loadData, 3000);
+    return () => clearInterval(i);
+  }, []);
+  const attackStats = logs.reduce((acc: any, log: any) => {
+    acc[log.attackType] = (acc[log.attackType] || 0) + 1;
+    return acc;
+  }, {});
+
   return (
-    <div className="flex min-h-screen items-center justify-center bg-zinc-50 font-sans dark:bg-black">
-      <main className="flex min-h-screen w-full max-w-3xl flex-col items-center justify-between py-32 px-16 bg-white dark:bg-black sm:items-start">
-        <Image
-          className="dark:invert"
-          src="/next.svg"
-          alt="Next.js logo"
-          width={100}
-          height={20}
-          priority
-        />
-        <div className="flex flex-col items-center gap-6 text-center sm:items-start sm:text-left">
-          <h1 className="max-w-xs text-3xl font-semibold leading-10 tracking-tight text-black dark:text-zinc-50">
-            To get started, edit the page.tsx file.
-          </h1>
-          <p className="max-w-md text-lg leading-8 text-zinc-600 dark:text-zinc-400">
-            Looking for a starting point or more instructions? Head over to{" "}
-            <a
-              href="https://vercel.com/templates?framework=next.js&utm_source=create-next-app&utm_medium=appdir-template-tw&utm_campaign=create-next-app"
-              className="font-medium text-zinc-950 dark:text-zinc-50"
-            >
-              Templates
-            </a>{" "}
-            or the{" "}
-            <a
-              href="https://nextjs.org/learn?utm_source=create-next-app&utm_medium=appdir-template-tw&utm_campaign=create-next-app"
-              className="font-medium text-zinc-950 dark:text-zinc-50"
-            >
-              Learning
-            </a>{" "}
-            center.
+    <div className="min-h-screen bg-slate-950 text-white p-10 font-sans">
+      <h1 className="text-4xl font-black mb-8 text-red-500 border-b border-red-900 pb-4">
+        🛡️ THREAT MONITOR
+      </h1>
+      <div className="flex gap-4 mb-8">
+        <div className="bg-slate-900 border border-slate-800 p-4 rounded-xl">
+          <p className="text-slate-500 text-xs uppercase font-bold">
+            Total Attacks
           </p>
+          <p className="text-3xl font-mono text-red-500">{logs.length}</p>
         </div>
-        <div className="flex flex-col gap-4 text-base font-medium sm:flex-row">
-          <a
-            className="flex h-12 w-full items-center justify-center gap-2 rounded-full bg-foreground px-5 text-background transition-colors hover:bg-[#383838] dark:hover:bg-[#ccc] md:w-[158px]"
-            href="https://vercel.com/new?utm_source=create-next-app&utm_medium=appdir-template-tw&utm_campaign=create-next-app"
-            target="_blank"
-            rel="noopener noreferrer"
+        {Object.entries(attackStats).map(([type, count]: any) => (
+          <div
+            key={type}
+            className="bg-slate-900 border border-slate-800 p-4 rounded-xl"
           >
-            <Image
-              className="dark:invert"
-              src="/vercel.svg"
-              alt="Vercel logomark"
-              width={16}
-              height={16}
-            />
-            Deploy Now
-          </a>
-          <a
-            className="flex h-12 w-full items-center justify-center rounded-full border border-solid border-black/[.08] px-5 transition-colors hover:border-transparent hover:bg-black/[.04] dark:border-white/[.145] dark:hover:bg-[#1a1a1a] md:w-[158px]"
-            href="https://nextjs.org/docs?utm_source=create-next-app&utm_medium=appdir-template-tw&utm_campaign=create-next-app"
-            target="_blank"
-            rel="noopener noreferrer"
-          >
-            Documentation
-          </a>
+            <p className="text-slate-500 text-xs uppercase font-bold">{type}</p>
+            <p className="text-3xl font-mono text-white">{count}</p>
+          </div>
+        ))}
+      </div>
+      <div className="grid gap-4">
+        <div className="grid gap-6">
+          {logs.map((log: any) => (
+            <div
+              key={log._id}
+              className="bg-slate-900 border border-slate-800 p-6 rounded-2xl shadow-xl hover:border-red-500/50 transition-all"
+            >
+              <div className="flex justify-between items-start mb-4">
+                <div>
+                  <span className="bg-red-500/10 text-red-500 text-[10px] font-bold px-2 py-1 rounded uppercase tracking-widest">
+                    {log.attackType} Detected
+                  </span>
+                  <h2 className="text-2xl font-mono mt-2">
+                    {log.ip === "::1" ? "127.0.0.1 (Localhost)" : log.ip}
+                  </h2>
+                  <p className="text-slate-500 text-xs">
+                    {new Date(log.timestamp).toLocaleString()}
+                  </p>
+                </div>
+                <button
+                  onClick={() => banIP(log.ip, log.attackType)}
+                  className="bg-red-600 hover:bg-red-500 text-white px-5 py-2 rounded-lg font-bold text-sm transition-transform active:scale-95"
+                >
+                  BLOCK IP
+                </button>
+              </div>
+
+              {/* Payload Box */}
+              <div className="bg-black/40 rounded-lg p-4 border border-slate-800">
+                <p className="text-slate-500 text-[10px] font-bold uppercase mb-2">
+                  Request Metadata & Payload
+                </p>
+                <code className="text-emerald-400 text-xs break-all leading-relaxed">
+                  {log.payload}
+                </code>
+              </div>
+
+              <div className="mt-4 flex gap-4 text-[10px] font-mono text-slate-500">
+                <span>
+                  METHOD: <span className="text-slate-300">{log.method}</span>
+                </span>
+                <span>
+                  PATH: <span className="text-slate-300">{log.url}</span>
+                </span>
+              </div>
+            </div>
+          ))}
         </div>
-      </main>
+      </div>
     </div>
   );
 }
